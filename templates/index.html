@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>서버 리소스 모니터링</title>
+<style>
+  body { font-family: -apple-system, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; background: #0f1115; color: #e6e6e6; }
+  h1 { font-size: 20px; }
+  .card { background: #1a1d24; border-radius: 10px; padding: 20px; margin: 12px 0; }
+  .metric { font-size: 36px; font-weight: 700; }
+  .label { color: #9aa0aa; font-size: 13px; }
+  .alert { color: #ff5c5c; }
+  .ok { color: #4caf50; }
+  button { background: #3b6df0; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  button:disabled { background: #444; cursor: not-allowed; }
+  #status { margin-top: 8px; font-size: 13px; color: #9aa0aa; }
+</style>
+</head>
+<body>
+  <h1>서버 리소스 모니터링 대시보드</h1>
+
+  <div class="card">
+    <div class="label">CPU 사용률</div>
+    <div class="metric" id="cpu">--%</div>
+    <div class="label">임계치: {{ threshold }}% 초과 시 알람</div>
+  </div>
+
+  <div class="card">
+    <div class="label">메모리 사용률</div>
+    <div class="metric" id="mem">--%</div>
+  </div>
+
+  <div class="card">
+    <button id="stressBtn" onclick="triggerStress()">부하 테스트 시작 (60초)</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    async function fetchMetrics() {
+      const res = await fetch('/api/metrics');
+      const data = await res.json();
+      const cpuEl = document.getElementById('cpu');
+      cpuEl.innerText = data.cpu_percent.toFixed(1) + '%';
+      cpuEl.className = 'metric ' + (data.alert ? 'alert' : 'ok');
+      document.getElementById('mem').innerText = data.memory_percent.toFixed(1) + '%';
+    }
+
+    async function triggerStress() {
+      const btn = document.getElementById('stressBtn');
+      btn.disabled = true;
+      const res = await fetch('/api/stress/60', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('status').innerText =
+        `부하 테스트 실행 중: ${data.cpu_workers}개 코어, ${data.duration_sec}초`;
+      setTimeout(() => { btn.disabled = false; }, data.duration_sec * 1000);
+    }
+
+    fetchMetrics();
+    setInterval(fetchMetrics, 3000);
+  </script>
+</body>
+</html>
