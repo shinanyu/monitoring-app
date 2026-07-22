@@ -1,0 +1,72 @@
+name: CI/CD
+
+# main 브랜치에 push 되거나, main으로 향하는 PR이 열릴 때 실행
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  # ghcr.io/<GitHub유저명>/<레포명> 형식으로 자동 구성됨
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # 1. 코드 문법/기본 검증
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: Python 설치
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 의존성 설치
+        run: pip install -r requirements.txt
+
+      - name: Python 문법 검증
+        run: python -m py_compile app.py
+
+  # 2. Docker 이미지 빌드 및 GHCR push (테스트 통과 후에만 실행)
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    # PR에서는 push하지 않고 빌드만 검증 (main에 실제 merge/push 됐을 때만 registry에 올림)
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: GHCR 로그인
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 이미지 메타데이터 추출 (태그 자동 생성)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=
+            type=raw,value=latest
+
+      - name: Docker Buildx 설정
+        uses: docker/setup-buildx-action@v3
+
+      - name: 빌드 및 push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
