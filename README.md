@@ -108,7 +108,7 @@ GHCR → ECR 전환 과정에서 GitHub Secrets를 `ACCESS_KEY_ID`로 등록했�
 
 ### 4. `.gitignore` 누락으로 인한 민감 정보 노출
 
-작업 중 `.pem` 키 파일과 Terraform 상태 파일(`terraform.tfstate`, 680MB 규모의 `.terraform` 프로바이더 캐시 포함)이 실수로 GitHub에 커밋된 사례가 두 번 있었습니다. `git rm --cached`로 추적에서 제거하고, `.gitignore`에 `*.pem`, `terraform.tfstate`, `.terraform/` 등을 추가해 재발을 방지했습니다. 이미 노출됐던 EC2 키 페어는 인스턴스를 재생성해 폐기했습니다.
+docker-compose로 구성한 app+db+redis가 실제 리눅스 서버에서 정상 작동하는지, 본격적인 클라우드 인프라(Terraform, ECS Fargate)를 구축하기 전에 먼저 검증하기 위해 임시로 띄운 EC2 환경에서, `.pem` 키 파일과 Terraform 상태 파일(`terraform.tfstate`, 680MB 규모의 `.terraform` 프로바이더 캐시 포함)이 실수로 GitHub에 커밋된 사례가 있었습니다. `git rm --cached`로 추적에서 제거하고, `.gitignore`에 `*.pem`, `terraform.tfstate`, `.terraform/` 등을 추가해 재발을 방지했습니다. 잠깐이라도 Public 레포에 노출된 키는 안전하다고 볼 수 없어, 해당 EC2 인스턴스를 즉시 종료했습니다. (이 EC2는 초기 검증용 임시 환경으로, 최종 아키텍처는 ECS Fargate 기반입니다.)
 
 ---
 
